@@ -46,6 +46,19 @@ jobs:
           sed -i "s/versionName \"[^\"]*\"/versionName \"$VERSION\"/" android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
 
+      - name: Clé de signature (secrets GitHub)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$KP" ]; then
+            echo "::error::Secrets ANDROID_KEYSTORE_BASE64 et ANDROID_KEYSTORE_PASSWORD manquants (Settings › Secrets and variables › Actions)."
+            exit 1
+          fi
+          echo "$KS" | base64 -d > android/app/release.jks
+          echo "::add-mask::$KP"
+          echo "ANDROID_KEYSTORE_PASSWORD=$KP" >> $GITHUB_ENV
+
       - name: Compilation
         working-directory: android
         run: |

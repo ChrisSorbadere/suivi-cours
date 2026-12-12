@@ -18,10 +18,11 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file('comptes.jks')
-            storePassword 'comptes2026'
-            keyAlias 'comptes'
-            keyPassword 'comptes2026'
+            // Clé fournie par GitHub Actions (secrets ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD)
+            storeFile file("release.jks")
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias "chrisapps"
+            keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
         }
     }
     buildTypes {

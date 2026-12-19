@@ -1,0 +1,41 @@
+# APK de preuve minimal pour l'Android Developer Console (fichier assets/adi-registration.properties),
+# signé avec la clé de l'appli (secrets ANDROID_KEYSTORE_*). Se lance seul quand ce fichier change.
+name: APK de preuve
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/preuve-apk.yml']
+permissions:
+  contents: write
+jobs:
+  preuve:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Construction et signature
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          PAQUET=$(node -p "require('./capacitor.config.json').appId")
+          ALIAS=$(grep -oP 'keyAlias\s+"\K[^"]+' android/app/build.gradle)
+          echo "PAQUET=$PAQUET" >> $GITHUB_ENV
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          JAR="$ANDROID_HOME/platforms/$(ls "$ANDROID_HOME/platforms" | sort -V | tail -1)/android.jar"
+          mkdir -p w/assets
+          cp android/app/src/main/assets/adi-registration.properties w/assets/
+          printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="%s" android:versionCode="1" android:versionName="preuve"><uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/><application android:hasCode="false" android:label="Preuve"/></manifest>' "$PAQUET" > w/AndroidManifest.xml
+          "$BT/aapt2" link -o w/brut.apk --manifest w/AndroidManifest.xml -I "$JAR" -A w/assets
+          "$BT/zipalign" -f 4 w/brut.apk w/aligne.apk
+          printf '%s' "$KS" | tr -d ' \r\n\t' | base64 -d > w/cle.jks
+          export KP
+          "$BT/apksigner" sign --ks w/cle.jks --ks-pass env:KP --key-pass env:KP --ks-key-alias "$ALIAS" --out "preuve-$PAQUET.apk" w/aligne.apk
+          rm -f w/cle.jks
+          "$BT/apksigner" verify --print-certs "preuve-$PAQUET.apk" | grep -i sha-256
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: preuve-adc
+          name: APK de preuve (Android Developer Console)
+          prerelease: true
+          files: preuve-*.apk

@@ -5,7 +5,7 @@ const {
   useRef,
   useMemo
 } = React;
-const APP_VERSION = 'v6.9';
+const APP_VERSION = 'v6.10';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxyKJD9etJlzioM09crYIGHXqxNGZXq0-jadNDz3YMGMYAoZfeZ4dNmNsdne4vilEtUHw/exec';
 const COMPTES = ['Compte courant', 'Épargne France', 'Épargne Espagne'];
 const LIENS = {
@@ -236,6 +236,28 @@ function CarteVirement({
   compact
 }) {
   const v = loyers - dep;
+  if (!(dep > 0)) {
+    return /*#__PURE__*/React.createElement("section", {
+      className: compact ? 'virement compact' : 'carte virement',
+      "aria-label": "Virement vers l'Espagne"
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "ligne-tete"
+    }, /*#__PURE__*/React.createElement("span", {
+      className: "v-titre"
+    }, /*#__PURE__*/React.createElement(Ico, {
+      d: I.fleche,
+      size: 18,
+      color: "var(--barOn)"
+    }), " À virer en Espagne"), /*#__PURE__*/React.createElement("span", {
+      className: "v-mt",
+      style: {
+        fontSize: 15,
+        color: 'var(--pending)'
+      }
+    }, "Dépenses à saisir")), /*#__PURE__*/React.createElement("div", {
+      className: "petit"
+    }, "Calculé dès que les dépenses du mois sont saisies : Loyers France ", eur(loyers), " − dépenses."));
+  }
   return /*#__PURE__*/React.createElement("section", {
     className: compact ? 'virement compact' : 'carte virement',
     "aria-label": "Virement vers l'Espagne"
@@ -560,8 +582,9 @@ function PageAccueil({
   const mSoldes = d.moisSoldes.length ? d.moisSoldes[d.moisSoldes.length - 1] : null;
   const mPrecS = d.moisSoldes.length > 1 ? d.moisSoldes[d.moisSoldes.length - 2] : null;
   const total = m => Object.keys((d.parMois[m] || {}).soldes || {}).reduce((a, c) => a + d.parMois[m].soldes[c], 0);
-  const courantSaisi = d.moisArch.indexOf(courant) >= 0;
-  const passes = d.moisArch.filter(m => m <= courant);
+  const courantSaisi = !!d.parMois[courant] && (d.parMois[courant].dep > 0 || !!d.parMois[courant].soldes);
+  // Le mois en cours, tant qu'il n'est que partiellement rempli, ne remplace pas le dernier mois complet
+  const passes = d.moisArch.filter(m => m < courant || m === courant && courantSaisi);
   const M = passes.length ? passes[passes.length - 1] : null;
   const P = passes.length > 1 ? passes[passes.length - 2] : null;
   const f = M ? d.parMois[M] : null;
@@ -778,6 +801,7 @@ function PageMois({
   const [vals, setVals] = useState({});
   const [sold, setSold] = useState({});
   const [reconduit, setReconduit] = useState(null);
+  const [repris, setRepris] = useState({});
   const [edit, setEdit] = useState(null);
   const [ajout, setAjout] = useState(null);
   const [ponct, setPonct] = useState([]);
@@ -830,18 +854,42 @@ function PageMois({
       nom: x.categorie.slice(PREFIXE_PONCT.length),
       montant: x.montant
     })));
-    if (aDesDonnees || !source) {
-      const r = valeursDe(mois);
-      setVals(r.v);
-      setSold(r.s);
-      setReconduit(null);
-    } else {
-      const r = valeursDe(source);
-      setVals(r.v);
-      setSold(r.s);
-      setReconduit(source);
-    }
+    // Reprise ligne par ligne : chaque ligne sans montant ce mois-ci reprend
+    // la dernière valeur enregistrée avant ce mois (revenus, dépenses, soldes)
+    const r = valeursDe(mois);
+    const rep = {};
+    let src = null;
+    const present = {};
+    d.arch.filter(x => x.mois === mois).forEach(x => {
+      present['c:' + x.categorie] = true;
+    });
+    d.sold.filter(x => x.mois === mois).forEach(x => {
+      present['s:' + x.compte] = true;
+    });
+    actives.forEach(c => {
+      if (present['c:' + c.nom]) return;
+      const prec = d.arch.filter(x => x.categorie === c.nom && x.mois < mois).sort((x, y) => x.mois < y.mois ? -1 : 1).pop();
+      if (prec) {
+        r.v[c.nom] = prec.montant;
+        rep['c:' + c.nom] = true;
+        if (!src || prec.mois > src) src = prec.mois;
+      }
+    });
+    COMPTES.forEach(c => {
+      if (present['s:' + c]) return;
+      const prec = d.sold.filter(x => x.compte === c && x.mois < mois).sort((x, y) => x.mois < y.mois ? -1 : 1).pop();
+      if (prec) {
+        r.s[c] = prec.montant;
+        rep['s:' + c] = true;
+        if (!src || prec.mois > src) src = prec.mois;
+      }
+    });
+    setVals(r.v);
+    setSold(r.s);
+    setRepris(rep);
+    setReconduit(Object.keys(rep).length ? src : null);
   }, [mois, d]);
+  const nbRepris = Object.keys(repris).length;
   const totRev = revenus.reduce((a, c) => a + num(vals[c.nom]), 0);
   const totPonct = ponct.reduce((a, p) => a + num(p.montant), 0);
   const totDep = depenses.reduce((a, c) => a + num(vals[c.nom]), 0) + totPonct;
@@ -849,17 +897,22 @@ function PageMois({
   const soldesRemplis = COMPTES.some(c => !vide(sold[c]));
   const patrimoine = COMPTES.reduce((a, c) => a + num(sold[c]), 0);
   function repartirDeZero() {
-    const v = {};
-    actives.forEach(c => {
-      v[c.nom] = '';
+    // Vide uniquement les montants repris ; ceux déjà présents pour ce mois restent
+    setVals(old => {
+      const v = Object.assign({}, old);
+      actives.forEach(c => {
+        if (repris['c:' + c.nom]) v[c.nom] = '';
+      });
+      return v;
     });
-    const s = {};
-    COMPTES.forEach(c => {
-      s[c] = '';
+    setSold(old => {
+      const s = Object.assign({}, old);
+      COMPTES.forEach(c => {
+        if (repris['s:' + c]) s[c] = '';
+      });
+      return s;
     });
-    setVals(v);
-    setSold(s);
-    setPonct([]);
+    setRepris({});
     setReconduit(null);
     setDirty(true);
   }
@@ -887,6 +940,12 @@ function PageMois({
     }));else setVals(v => Object.assign({}, v, {
       [edit.nom]: valeur
     }));
+    const cle = (edit.kind === 'compte' ? 's:' : 'c:') + edit.nom;
+    setRepris(r => {
+      const n = Object.assign({}, r);
+      delete n[cle];
+      return n;
+    });
     setDirty(true);
     setEdit(null);
   }
@@ -920,6 +979,7 @@ function PageMois({
       setDirty(false);
       etat.current.dirty = false;
       setReconduit(null);
+      setRepris({});
       notifier(capital(moisLong(mois)) + ' enregistré');
       await recharger(true);
     } catch (e) {
@@ -974,7 +1034,7 @@ function PageMois({
       actif: true
     }]), 'Ligne ajoutée');
   }
-  const aEnregistrer = dirty || !!reconduit;
+  const aEnregistrer = dirty || nbRepris > 0;
   let etatTxt = 'Aucune donnée',
     etatCls = '';
   if (saving) {
@@ -982,8 +1042,8 @@ function PageMois({
   } else if (dirty) {
     etatTxt = 'Brouillon non enregistré';
     etatCls = 'attente';
-  } else if (reconduit) {
-    etatTxt = 'Pré-rempli, non enregistré';
+  } else if (nbRepris > 0) {
+    etatTxt = aDesDonnees ? 'À compléter, non enregistré' : 'Pré-rempli, non enregistré';
     etatCls = 'attente';
   } else if (aDesDonnees) {
     etatTxt = 'Enregistré';
@@ -996,7 +1056,8 @@ function PageMois({
     couleur,
     rond,
     onClick,
-    premier
+    premier,
+    estRepris
   }) {
     return /*#__PURE__*/React.createElement("button", {
       key: key,
@@ -1013,7 +1074,9 @@ function PageMois({
       }
     }), /*#__PURE__*/React.createElement("span", {
       className: "nom"
-    }, nom), /*#__PURE__*/React.createElement("span", {
+    }, nom), estRepris && /*#__PURE__*/React.createElement("span", {
+      className: "tag-repris"
+    }, "repris"), /*#__PURE__*/React.createElement("span", {
       className: 'mt' + (vide(valeur) ? ' vide' : '')
     }, vide(valeur) ? '—' : eur(num(valeur))), /*#__PURE__*/React.createElement(Ico, {
       d: I.droite,
@@ -1043,6 +1106,7 @@ function PageMois({
       valeur: vals[c.nom],
       couleur: couleur,
       premier: i === 0,
+      estRepris: !!repris['c:' + c.nom],
       onClick: () => setEdit({
         kind: 'cat',
         nom: c.nom,
@@ -1114,17 +1178,17 @@ function PageMois({
   }, /*#__PURE__*/React.createElement(Ico, {
     d: I.droite,
     sw: 2.2
-  }))), reconduit && /*#__PURE__*/React.createElement("div", {
+  }))), nbRepris > 0 && reconduit && /*#__PURE__*/React.createElement("div", {
     className: "bandeau info"
   }, /*#__PURE__*/React.createElement(Ico, {
     d: I.refresh,
     size: 20
   }), /*#__PURE__*/React.createElement("span", {
     className: "txt"
-  }, "Montants reconduits depuis ", /*#__PURE__*/React.createElement("strong", null, moisLong(reconduit)), ". Vérifie-les puis enregistre."), /*#__PURE__*/React.createElement("button", {
+  }, nbRepris > 1 ? nbRepris + ' montants repris' : '1 montant repris', " des mois précédents (jusqu'à ", /*#__PURE__*/React.createElement("strong", null, moisLong(reconduit)), "), marqués « repris ». Vérifie-les puis enregistre."), /*#__PURE__*/React.createElement("button", {
     className: "mini",
     onClick: repartirDeZero
-  }, "Repartir de zéro")), /*#__PURE__*/React.createElement("div", {
+  }, "Vider les repris")), /*#__PURE__*/React.createElement("div", {
     className: "carte trio",
     style: {
       padding: '14px 16px'
@@ -1175,6 +1239,7 @@ function PageMois({
     couleur: 'var(--hero)',
     rond: true,
     premier: i === 0,
+    estRepris: !!repris['s:' + c],
     onClick: () => setEdit({
       kind: 'compte',
       nom: c

@@ -55,7 +55,10 @@ jobs:
             echo "::error::Secrets ANDROID_KEYSTORE_BASE64 et ANDROID_KEYSTORE_PASSWORD manquants (Settings › Secrets and variables › Actions)."
             exit 1
           fi
-          echo "$KS" | base64 -d > android/app/release.jks
+          # Tolère les espaces et retours à la ligne collés par erreur
+          printf '%s' "$KS" | tr -d ' \r\n\t' | base64 -d > android/app/release.jks || { echo "::error::ANDROID_KEYSTORE_BASE64 invalide : recoller la longue ligne en entier"; exit 1; }
+          # Vérifie que le mot de passe ouvre la clé et affiche son empreinte
+          keytool -list -v -keystore android/app/release.jks -storepass "$KP" | grep -E "Alias|SHA256:" || { echo "::error::ANDROID_KEYSTORE_PASSWORD ne correspond pas à la clé"; exit 1; }
           echo "::add-mask::$KP"
           echo "ANDROID_KEYSTORE_PASSWORD=$KP" >> $GITHUB_ENV
 

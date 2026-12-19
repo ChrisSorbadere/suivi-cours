@@ -5,7 +5,7 @@ const {
   useRef,
   useMemo
 } = React;
-const APP_VERSION = 'v6.10';
+const APP_VERSION = 'v6.11';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxyKJD9etJlzioM09crYIGHXqxNGZXq0-jadNDz3YMGMYAoZfeZ4dNmNsdne4vilEtUHw/exec';
 const COMPTES = ['Compte courant', 'Épargne France', 'Épargne Espagne'];
 const LIENS = {
@@ -1074,9 +1074,9 @@ function PageMois({
       }
     }), /*#__PURE__*/React.createElement("span", {
       className: "nom"
-    }, nom), estRepris && /*#__PURE__*/React.createElement("span", {
-      className: "tag-repris"
-    }, "repris"), /*#__PURE__*/React.createElement("span", {
+    }, nom, estRepris && /*#__PURE__*/React.createElement("span", {
+      className: "sous-repris"
+    }, "repris")), /*#__PURE__*/React.createElement("span", {
       className: 'mt' + (vide(valeur) ? ' vide' : '')
     }, vide(valeur) ? '—' : eur(num(valeur))), /*#__PURE__*/React.createElement(Ico, {
       d: I.droite,
@@ -1179,31 +1179,36 @@ function PageMois({
     d: I.droite,
     sw: 2.2
   }))), nbRepris > 0 && reconduit && /*#__PURE__*/React.createElement("div", {
-    className: "bandeau info"
+    className: "bandeau info repris-bandeau"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "rb-tete"
   }, /*#__PURE__*/React.createElement(Ico, {
     d: I.refresh,
-    size: 20
+    size: 18
   }), /*#__PURE__*/React.createElement("span", {
     className: "txt"
-  }, nbRepris > 1 ? nbRepris + ' montants repris' : '1 montant repris', " des mois précédents (jusqu'à ", /*#__PURE__*/React.createElement("strong", null, moisLong(reconduit)), "), marqués « repris ». Vérifie-les puis enregistre."), /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement("strong", null, nbRepris > 1 ? nbRepris + ' montants repris' : '1 montant repris'), " de ", moisLong(reconduit), " ou avant. Vérifie-les puis enregistre.")), /*#__PURE__*/React.createElement("button", {
     className: "mini",
     onClick: repartirDeZero
   }, "Vider les repris")), /*#__PURE__*/React.createElement("div", {
-    className: "carte trio",
-    style: {
-      padding: '14px 16px'
-    }
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "carte resume-mois"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "rm-ligne"
+  }, /*#__PURE__*/React.createElement("span", {
     className: "lib"
-  }, "Revenus"), /*#__PURE__*/React.createElement("div", {
+  }, "Revenus"), /*#__PURE__*/React.createElement("span", {
     className: "val c-rev"
-  }, eur(totRev))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  }, eur(totRev))), /*#__PURE__*/React.createElement("div", {
+    className: "rm-ligne"
+  }, /*#__PURE__*/React.createElement("span", {
     className: "lib"
-  }, "Dépenses"), /*#__PURE__*/React.createElement("div", {
+  }, "Dépenses"), /*#__PURE__*/React.createElement("span", {
     className: "val c-dep"
-  }, eur(totDep))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  }, eur(totDep))), /*#__PURE__*/React.createElement("div", {
+    className: "rm-ligne rm-solde"
+  }, /*#__PURE__*/React.createElement("span", {
     className: "lib"
-  }, "Solde"), /*#__PURE__*/React.createElement("div", {
+  }, "Solde"), /*#__PURE__*/React.createElement("span", {
     className: "val"
   }, eurSigne(totRev - totDep)))), /*#__PURE__*/React.createElement(CarteVirement, {
     loyers: loyersFr,

@@ -1,5 +1,5 @@
 // v6 — réseau d'abord : l'app se met toujours à jour
-const CACHE = 'comptes-v6.10';
+const CACHE = 'comptes-v6.11';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()

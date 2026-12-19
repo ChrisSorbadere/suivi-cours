@@ -1,7 +1,7 @@
 // Comptes — v6.0 (source JSX, compilée en app.js)
 const { useState, useEffect, useRef, useMemo } = React;
 
-const APP_VERSION = 'v6.10';
+const APP_VERSION = 'v6.11';
 const API_URL = 'https://script.google.com/macros/s/AKfycbxyKJD9etJlzioM09crYIGHXqxNGZXq0-jadNDz3YMGMYAoZfeZ4dNmNsdne4vilEtUHw/exec';
 const COMPTES = ['Compte courant', 'Épargne France', 'Épargne Espagne'];
 const LIENS = {
@@ -667,8 +667,7 @@ function PageMois({ d, mois, changerMois, dirty, setDirty, recharger, notifier }
     return (
       <button key={key} className="rang" onClick={onClick} style={premier ? { borderTop: 'none' } : null}>
         <span className="pt" style={{ background: couleur, borderRadius: rond ? 5 : 3 }} />
-        <span className="nom">{nom}</span>
-        {estRepris && <span className="tag-repris">repris</span>}
+        <span className="nom">{nom}{estRepris && <span className="sous-repris">repris</span>}</span>
         <span className={'mt' + (vide(valeur) ? ' vide' : '')}>{vide(valeur) ? '—' : eur(num(valeur))}</span>
         <Ico d={I.droite} size={18} color="var(--ink4)" />
       </button>
@@ -723,17 +722,19 @@ function PageMois({ d, mois, changerMois, dirty, setDirty, recharger, notifier }
       </div>
 
       {nbRepris > 0 && reconduit && (
-        <div className="bandeau info">
-          <Ico d={I.refresh} size={20} />
-          <span className="txt">{nbRepris > 1 ? nbRepris + ' montants repris' : '1 montant repris'} des mois précédents (jusqu'à <strong>{moisLong(reconduit)}</strong>), marqués « repris ». Vérifie-les puis enregistre.</span>
+        <div className="bandeau info repris-bandeau">
+          <div className="rb-tete">
+            <Ico d={I.refresh} size={18} />
+            <span className="txt"><strong>{nbRepris > 1 ? nbRepris + ' montants repris' : '1 montant repris'}</strong> de {moisLong(reconduit)} ou avant. Vérifie-les puis enregistre.</span>
+          </div>
           <button className="mini" onClick={repartirDeZero}>Vider les repris</button>
         </div>
       )}
 
-      <div className="carte trio" style={{ padding: '14px 16px' }}>
-        <div><div className="lib">Revenus</div><div className="val c-rev">{eur(totRev)}</div></div>
-        <div><div className="lib">Dépenses</div><div className="val c-dep">{eur(totDep)}</div></div>
-        <div><div className="lib">Solde</div><div className="val">{eurSigne(totRev - totDep)}</div></div>
+      <div className="carte resume-mois">
+        <div className="rm-ligne"><span className="lib">Revenus</span><span className="val c-rev">{eur(totRev)}</span></div>
+        <div className="rm-ligne"><span className="lib">Dépenses</span><span className="val c-dep">{eur(totDep)}</span></div>
+        <div className="rm-ligne rm-solde"><span className="lib">Solde</span><span className="val">{eurSigne(totRev - totDep)}</span></div>
       </div>
 
       <CarteVirement loyers={loyersFr} dep={totDep} />
